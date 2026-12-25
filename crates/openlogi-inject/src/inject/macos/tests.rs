@@ -100,6 +100,23 @@ fn lock_screen_chord_parses_and_resolves() {
     );
 }
 
+/// A left-only voice shortcut needs the IOKit device bits on press and
+/// release. The same chord without them is indistinguishable by side.
+#[test]
+fn held_voice_shortcut_reports_left_command_and_left_control() {
+    let mut modifiers = HeldModifiers::default();
+    for (key, phase, code, expected) in [
+        (HeldKey::Command, KeyPhase::Down, 0x37, 0x0010_0008),
+        (HeldKey::Control, KeyPhase::Down, 0x3b, 0x0014_0009),
+        (HeldKey::Control, KeyPhase::Up, 0x3b, 0x0010_0008),
+        (HeldKey::Command, KeyPhase::Up, 0x37, 0),
+    ] {
+        let (vk, flags) = held_key_event(key, phase, &mut modifiers).unwrap();
+        assert_eq!(vk, code);
+        assert_eq!(super::with_left_device_flags(flags).bits(), expected);
+    }
+}
+
 #[test]
 fn held_edges_carry_the_aggregate_modifier_state() {
     let mut modifiers = HeldModifiers::default();

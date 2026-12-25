@@ -577,7 +577,25 @@ fn post_held_key(key: HeldKey, phase: KeyPhase, modifiers: &mut HeldModifiers) {
         }
         return;
     };
-    post_key_phase(vk, flags, phase);
+    // Only held output needs the device bits. Symbolic system hotkeys
+    // share held_key_event but must keep their exact configured flags.
+    post_key_phase(vk, with_left_device_flags(flags), phase);
+}
+
+/// The modifier keycodes emitted by held_key_event are left-side keys.
+/// Side-specific shortcuts also check the device flags from IOLLEvent.h.
+fn with_left_device_flags(mut flags: CGEventFlags) -> CGEventFlags {
+    for (aggregate, left) in [
+        (CGEventFlags::CGEventFlagCommand, 0x08),
+        (CGEventFlags::CGEventFlagControl, 0x01),
+        (CGEventFlags::CGEventFlagShift, 0x02),
+        (CGEventFlags::CGEventFlagAlternate, 0x20),
+    ] {
+        if flags.contains(aggregate) {
+            flags |= CGEventFlags::from_bits_retain(left);
+        }
+    }
+    flags
 }
 
 /// The key each held chord key went down on, so its release lifts the same
